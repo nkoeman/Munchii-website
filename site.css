@@ -1,3 +1,5 @@
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:500 800;font-display:swap;src:url('assets/fonts/bricolage-grotesque-variable.ttf') format('truetype')}
+@font-face{font-family:'Figtree';font-style:normal;font-weight:400 700;font-display:swap;src:url('assets/fonts/figtree-variable.ttf') format('truetype')}
 :root{--green:#1F9D3D;--green-deep:#0E5E21;--green-soft:#E7F3EA;--cream:#F5ECD9;--cream-soft:#FBF6EA;--yellow:#F0C040;--red:#ED5A4A;--ink:#1A2A1F;--ink-soft:#5B6660;--ink-muted:#94A099;--line:rgba(26,42,31,.10);--line-soft:rgba(26,42,31,.06);--display:'Bricolage Grotesque','Figtree',system-ui,sans-serif;--ui:'Figtree',system-ui,-apple-system,sans-serif;--wrap:1180px;--r:8px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -213,7 +215,7 @@ footer .tag{color:rgba(255,255,255,.6);max-width:32ch;margin:16px 0 0;font-size:
 .back{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#fff;margin-bottom:26px}
 .back:hover{color:#fff}
 table.dt{width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 1.4em}
-table.dt th,table.dt td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.dt th,table.dt td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 table.dt th{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);font-weight:700}
 
 @media(max-width:1040px){

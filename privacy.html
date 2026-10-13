@@ -4,8 +4,6 @@
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Privacy Policy — Munchii</title>
 <meta name="description" content="How Munchii collects, uses and protects your data." />
-<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
 <meta property="og:title" content="Privacy Policy — Munchii" />
 <meta property="og:description" content="How Munchii collects, uses and protects your data." />
 <meta property="og:url" content="https://munchii.app/privacy" />
@@ -17,13 +15,12 @@
 </head>
 <body class="doc">
 <header class="doc-hero"><div class="wrap">
-  <nav aria-label="Main"><a class="back" href="index.html">← Munchii</a></nav>
+  <nav aria-label="Main"><a class="back" href="/">← Munchii</a></nav>
   <h1>Privacy Policy</h1>
-  <div class="meta">Last updated 31 August 2026 · Version 1.0</div>
+  <div class="meta">Last updated 9 October 2026 · Version 1.1</div>
 </div></header>
 
 <main class="doc-body">
-<div class="note"><strong>Draft for legal review.</strong> This policy is written to reflect how Munchii actually works, but it has not been reviewed by a lawyer. Have counsel check it against GDPR, the Apple App Store rules and your jurisdiction before publishing.</div>
 
 <div class="toc"><h4>Contents</h4><ol>
 <li><a href="#who">Who we are</a></li>
@@ -43,16 +40,19 @@
 <p>Munchii is an app for saving, cooking and sharing recipes. This policy explains what personal data we collect, why, and what you can do about it. We've tried to write it in plain English rather than legalese.</p>
 
 <h2 id="who">1. Who we are</h2>
-<p>Munchii ("we", "us") is the data controller for the personal data described here. You can reach us at <a href="mailto:support@munchii.app">support@munchii.app</a> for anything privacy-related.</p>
+<p>Munchii is run by David Markusse and Niels Koeman, based in the Netherlands, who are jointly responsible (joint controllers) for the personal data described here. In this policy "Munchii", "we" and "us" means the two of us. You can reach us about anything privacy-related at <a href="mailto:support@munchii.app">support@munchii.app</a>. You can exercise your rights with either of us through that address.</p>
 
 <h2 id="what">2. What we collect</h2>
 <table class="dt">
 <tr><th>Category</th><th>Examples</th><th>Source</th></tr>
-<tr><td>Account data</td><td>Email address, username, display name, profile photo, sign-in provider (Apple, Google or email)</td><td>You, at sign-up</td></tr>
+<tr><td>Account data</td><td>Email address, username, display name, profile photo and sign-in provider: Apple, Google or email/password. If you use Apple's Hide My Email, we receive an Apple relay address.</td><td>You and your sign-in provider, at sign-up</td></tr>
 <tr><td>Profile &amp; preferences</td><td>Language, favourite cuisines, cooking level, kitchen style, bio</td><td>You, during onboarding and in settings</td></tr>
-<tr><td>Recipes and posts you create</td><td>Recipes, ingredients, steps, photos, menus, drafts, comments, likes, saves, follows</td><td>You, in the app</td></tr>
+<tr><td>Recipes and posts you create</td><td>Recipes, ingredients, steps, photos, menus, drafts and saves</td><td>You, in the app</td></tr>
+<tr><td>Social activity</td><td>Follows, followers, likes, comments, blocks and reports you submit</td><td>You and other users, in the app</td></tr>
+<!-- PUBLISH-BLOCKER P3/P4/P8: Direct messaging and Feature my dishes were not found in the inspected app. After verification, disclose messages (including photos and recipes shared in conversations), delivery under the user agreement, marketing-permission records and their retention. -->
 <tr><td>Capture data</td><td>Photos you scan and audio you record to create a recipe</td><td>Your camera, photo library or microphone — only when you choose</td></tr>
-<tr><td>Technical data</td><td>Device model, OS version, app version, crash logs, coarse usage events</td><td>Automatically</td></tr>
+<tr><td>Technical data</td><td>Authentication identifiers and server request/error logs used to operate and troubleshoot the service</td><td>Authentication and backend services</td></tr>
+<!-- PUBLISH-BLOCKER P3: Confirm production logging fields and retention. No Analytics, Crashlytics or push-token integration was found; do not claim these services collect data without deployment evidence. -->
 </table>
 <p>We do not collect precise location, contacts, health data or advertising identifiers.</p>
 
@@ -60,8 +60,10 @@
 <ul>
 <li><strong>To run the app</strong> — create your account, store your recipes, show your feed, deliver notifications. <em>Legal basis: performance of a contract.</em></li>
 <li><strong>To turn captures into recipes</strong> — read a scanned photo or transcribe a recording into structured ingredients and steps. <em>Legal basis: performance of a contract, at your request.</em></li>
-<li><strong>To keep Munchii safe</strong> — investigate reports, enforce our Recipe &amp; Safety Guidelines, prevent abuse and spam. <em>Legal basis: legitimate interests.</em></li>
-<li><strong>To fix and improve things</strong> — diagnose crashes, understand which features are used. <em>Legal basis: legitimate interests.</em></li>
+<li><strong>To keep Munchii safe</strong> — check public material using automated tools, review reports with human reviewers, enforce our Recipe &amp; Safety Guidelines, and prevent abuse and spam. <em>Legal bases: legitimate interests and applicable legal obligations.</em></li>
+<li><strong>To fix problems</strong> — investigate service errors and support requests. <em>Legal basis: legitimate interests.</em></li>
+<li><strong>To feature your dish photos in marketing</strong> — on our website, social media or App Store listing, only with your opt-in permission. <em>Legal basis: consent.</em> You can withdraw permission at any time by emailing <a href="mailto:support@munchii.app?subject=%5BPrivacy%5D">support@munchii.app</a>; we stop new marketing use within 30 days.</li>
+<!-- PUBLISH-BLOCKER P4: Once verified, describe consent and withdrawal through the Feature my dishes setting. Do not present a missing setting as available. -->
 <li><strong>To contact you</strong> — service messages such as security or policy changes. Marketing email only if you opt in. <em>Legal basis: legitimate interests / consent.</em></li>
 </ul>
 <p>We do not sell your personal data, and we do not run advertising in the app.</p>
@@ -69,53 +71,64 @@
 <h2 id="ai">4. Photos, voice and AI processing</h2>
 <p>Two Munchii features send your chosen input off your device for processing:</p>
 <ul>
-<li><strong>Scan a recipe.</strong> The image you choose is uploaded and analysed to extract a title, ingredients and steps.</li>
-<li><strong>Record a recipe.</strong> Your audio is uploaded, transcribed to text, and the text is structured into a recipe.</li>
+<li><strong>Scan a recipe.</strong> Apple's Vision framework recognises text on your device. The recognised text is sent through our backend to OpenAI to extract a title, ingredients and steps. This scanning path sends text, rather than the original scan image, to OpenAI.</li>
+<li><strong>Record a recipe.</strong> Your audio is sent through our backend to OpenAI for transcription, and the resulting text is structured into a recipe.</li>
 </ul>
-<p>This processing may be carried out by third-party AI providers acting as our processors under contract. We instruct our providers not to use your submitted material to train their general-purpose models. Source images and audio are deleted after processing completes and the resulting draft is saved to your account — see section 6 for periods. If you'd rather not use these features, you can always write a recipe manually instead.</p>
+<p>These features use OpenAI (OpenAI, L.L.C., USA). Under OpenAI's applicable API terms, API inputs are not used for model training by default. If you'd rather not use these features, you can type a recipe manually instead.</p>
+<!-- PUBLISH-BLOCKER P5: Verify the contracting OpenAI entity, project data-sharing settings and endpoint-specific retention. The standard API policy is not proof of this project's contract. Do not publish a blanket 30-day OpenAI limit. -->
+<!-- PUBLISH-BLOCKER P5/T6: The requested first-transfer permission prompt was not found. Once verified: "The app asks permission before the first relevant transfer to OpenAI. If you decline, you can still type recipes manually." -->
+<!-- PUBLISH-BLOCKER P5/P8: Verify source image/audio deletion across device, backend, storage, logs and backups before stating deletion after draft creation and a maximum of 30 days. -->
 <p>Camera, photo library and microphone access are requested only at the moment you use the relevant feature, and you can revoke them in iOS Settings at any time.</p>
+<h3 id="moderation">Moderation and reports</h3>
+<p>We use automated tools, including OpenAI, to check public recipes, photos, comments, usernames and bios for possible rule violations. Public text and images may be sent to OpenAI for these checks. A person reviews reports, appeals and permanent account bans. We review reports within 24 hours, seven days per week.</p>
+<!-- PUBLISH-BLOCKER P6: Confirm staffed human review and the 24-hour service commitment before publication. Verify messaging and its review path before adding: "Private messages are not automatically scanned; they are reviewed only after a participant reports them or when required by law." -->
 
 <h2 id="share">5. Who we share it with</h2>
 <ul>
 <li><strong>Other users</strong> — anything you publish: your username, profile, published recipes, comments and likes. Drafts and private recipes are never shown to others.</li>
-<li><strong>Infrastructure providers</strong> — Google Firebase (authentication, database, file storage, crash reporting) hosts your account, recipes and posts on our behalf.</li>
-<li><strong>AI processing providers</strong> — as described in section 4.</li>
+<li><strong>Google Firebase</strong> — provides authentication, database infrastructure and file storage for your account, recipes and posts.</li>
+<li><strong>Apple and Google</strong> — provide authentication when you choose their sign-in options.</li>
+<li><strong>OpenAI</strong> — processes recipe text, audio and public material for the AI and moderation purposes described in <a href="#ai">section 4</a>.</li>
 <li><strong>Authorities</strong> — only where we're legally required, or to protect someone's safety.</li>
 </ul>
-<p>Some providers operate outside the EEA. Where that happens, transfers rely on an adequacy decision or EU Standard Contractual Clauses.</p>
+<p>Some providers process information outside the EEA, including OpenAI in the USA. You can contact <a href="mailto:support@munchii.app?subject=%5BPrivacy%5D">support@munchii.app</a> for information about where your data is processed and the safeguards that apply.</p>
+<!-- PUBLISH-BLOCKER P7: Confirm Firebase database AND Storage locations and provider-specific transfer safeguards for Google, Apple and OpenAI. europe-west1 is the Functions region, not evidence of the Storage region. Add DPF/SCC wording only after checking the applicable agreements. -->
 
 <h2 id="keep">6. How long we keep it</h2>
 <table class="dt">
 <tr><th>Data</th><th>Retention</th></tr>
 <tr><td>Account, recipes &amp; published posts</td><td>Until you delete them, or you delete your account</td></tr>
-<tr><td>Unfinished drafts</td><td>Cleared automatically after 30 days of no activity</td></tr>
-<tr><td>Scanned images &amp; voice recordings</td><td>Deleted after the recipe draft is created; at most 30 days</td></tr>
-<tr><td>Crash &amp; diagnostic logs</td><td>Up to 12 months</td></tr>
-<tr><td>Moderation records</td><td>Up to 24 months after a report is closed</td></tr>
+<tr><td>Blocks</td><td>Until you unblock the person or delete your account; related report case records have the separate retention period below</td></tr>
+<tr><td>Reports and moderation case records</td><td>24 months after the case is closed</td></tr>
+<tr><td>Marketing permission and dish photos selected for marketing</td><td>Until you withdraw permission; we stop new marketing use within 30 days of withdrawal</td></tr>
+<tr><td>Recipes saved by other users</td><td>Saves refer to the original recipe, rather than storing independent copies. If the original is deleted or becomes inaccessible, it is no longer available through that saved reference.</td></tr>
+<!-- PUBLISH-BLOCKER P8: Confirm draft cleanup, source media, backend log and backup retention, and OpenAI's actual endpoint arrangements before publishing durations. Confirm the 24-month case-record policy operationally. If messaging is verified, add: messages remain until deletion/account deletion; recipients may retain their copy, subject to the actual deletion implementation. -->
 </table>
-<p>Deleting your account removes your profile, recipes, drafts, comments and uploads. Backups are purged within 30 days.</p>
+<p>Account deletion removes your profile and authored recipes and comments. Reports and related case records have the separate retention period above. See <a href="/support#delete">account deletion support</a> to make a request.</p>
 
 <h2 id="rights">7. Your rights</h2>
-<p>If you're in the EEA or UK you have the right to access, correct, delete, restrict or object to our processing of your data, to data portability, and to withdraw consent where we rely on it. Email <a href="mailto:support@munchii.app">support@munchii.app</a> and we'll respond within one month. You can also complain to your local data protection authority — in the Netherlands, the Autoriteit Persoonsgegevens.</p>
-<p>Most of this you can do yourself in the app: edit your profile, delete individual recipes, or delete your account under <em>You → Settings → Delete account</em>.</p>
+<p>If you're in the EEA or UK you have the right to access, correct, delete, restrict or object to our processing of your data, to data portability, and to withdraw consent where we rely on it. Email <a href="mailto:support@munchii.app?subject=%5BPrivacy%5D">support@munchii.app</a>; we reply within seven days and handle your request within the applicable legal deadline. You can also complain to your local data protection authority — in the Netherlands, the Autoriteit Persoonsgegevens.</p>
+<p>You can request human review of moderation decisions involving automated tools. See <a href="/support#appeal">moderation appeals</a>.</p>
+<p>Most of this you can do yourself in the app: edit your profile, delete individual recipes, or delete your account. You can also <a href="/support#delete">request account deletion by email</a>.</p>
 
 <h2 id="security">8. Security</h2>
 <p>Data is encrypted in transit (TLS) and at rest by our hosting providers. Access to production systems is limited to people who need it and protected by multi-factor authentication. No system is perfect; if a breach affects you, we'll notify you and the relevant regulator as required by law.</p>
 
 <h2 id="children">9. Children</h2>
-<p>Munchii is not intended for children under 13, and under-16s should have a parent or guardian's permission where local law requires it. If you believe a child has created an account, contact us and we'll remove it.</p>
+<p>You must be 16 or older to use Munchii. If we learn that someone under 16 has an account, we delete it. If you think this is the case, <a href="mailto:support@munchii.app?subject=%5BReport%5D">contact us</a>.</p>
 
 <h2 id="cookies">10. Cookies on this website</h2>
-<p>munchii.app is a static marketing site. It sets no tracking or advertising cookies and runs no third-party analytics. Fonts are loaded from Google Fonts, which receives your IP address in order to serve them.</p>
+<p>The site sets no cookies and loads nothing from third parties.</p>
 
 <h2 id="changes">11. Changes to this policy</h2>
-<p>If we make a material change we'll update the date at the top and notify you in the app before it takes effect.</p>
+<p>If we make a material change we update the date and notify you in the app at least 14 days before it takes effect.</p>
 
 <h2 id="contact">12. Contact</h2>
 <p>For privacy questions, data requests or any other help, email <a href="mailto:support@munchii.app">support@munchii.app</a>.</p>
+<p>You can contact us in English or Dutch.</p>
 
-<p style="margin-top:44px"><a href="index.html">← Back to munchii.app</a></p>
+<p style="margin-top:44px"><a href="/">← Back to munchii.app</a></p>
 </main>
-<footer class="doc-foot"><div class="wrap"><a href="index.html">Munchii</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="community.html">Guidelines</a><a href="support.html">Support</a></div></footer>
+<footer class="doc-foot"><div class="wrap"><a href="/">Munchii</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/community">Guidelines</a><a href="/support">Support</a></div></footer>
 </body>
 </html>
