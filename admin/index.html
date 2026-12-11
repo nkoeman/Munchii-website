@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><title>Munchii Admin</title>
+  <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/admin/admin.css">
+  <script defer src="/admin/admin.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/assets/munchii-mark.png" alt="" width="32" height="32">Munchii <span>Admin</span></a>
+    <div class="account-bar"><label class="environment">Environment <select id="environment"><option value="dev">Development</option><option value="prod">Production</option></select></label><span id="project" class="project"></span><button id="logout" class="icon-button" title="Sign out" aria-label="Sign out" hidden><i data-lucide="log-out"></i></button></div>
+  </header>
+  <main>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section id="login" class="login">
+      <img src="/assets/munchii-mark.png" alt="Munchii" width="64" height="64">
+      <h1>Admin sign in</h1>
+      <p id="configuration" class="muted">Checking environment...</p>
+      <form id="login-form">
+        <label>Email<input id="email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="6"></label>
+        <button id="email-login" class="primary" type="submit">Sign in</button>
+      </form>
+      <button id="google-login" class="google-button" type="button">Continue with Google</button>
+    </section>
+    <section id="workspace" hidden>
+      <div class="workspace-heading"><div><h1>Administration</h1><p id="identity" class="muted"></p></div><span id="environment-badge" class="badge"></span></div>
+      <nav class="tabs" aria-label="Administration"><button data-tab="users" aria-current="page"><i data-lucide="users"></i>Users</button><button data-tab="reports"><i data-lucide="flag"></i>Reports</button><button data-tab="blocks"><i data-lucide="shield-ban"></i>Blocks</button></nav>
+      <div class="toolbar"><form id="search-form"><label class="sr" for="search">Search users</label><input id="search" type="search" placeholder="Email, UID or @username"><button class="icon-button" title="Search" aria-label="Search"><i data-lucide="search"></i></button></form><label id="report-filter" hidden>Status <select id="status"><option value="open">Open</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="all">All</option></select></label><button id="refresh" class="icon-button" title="Refresh" aria-label="Refresh"><i data-lucide="refresh-cw"></i></button></div>
+      <div id="results" aria-live="polite"></div>
+      <div class="pagination"><span id="page-label" class="muted"></span><div><button id="previous" class="icon-button" title="Previous page" aria-label="Previous page"><i data-lucide="chevron-left"></i></button><button id="next" class="icon-button" title="Next page" aria-label="Next page"><i data-lucide="chevron-right"></i></button></div></div>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title"><form id="editor-form"><div class="dialog-heading"><h2 id="editor-title"></h2><button type="button" id="close-editor" class="icon-button" aria-label="Close" title="Close"><i data-lucide="x"></i></button></div><div id="editor-fields"></div><div id="editor-error" class="notice" role="alert" hidden></div><div id="confirmation"></div><footer class="dialog-actions"><button type="button" id="cancel-editor">Cancel</button><button id="save-editor" type="submit" class="primary">Save changes</button></footer></form></dialog>
+</body>
+</html>

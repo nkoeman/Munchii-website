@@ -1,5 +1,43 @@
 services:
   munchii-site:
-    build: .
+    build:
+      context: .
+      target: web
     ports:
       - "8080:80"
+    depends_on:
+      admin-api:
+        condition: service_healthy
+    restart: unless-stopped
+  admin-api:
+    build:
+      context: .
+      target: admin-api
+    environment:
+      FIREBASE_DEV_PROJECT_ID: ${FIREBASE_DEV_PROJECT_ID:-foodstrava-e4ef9}
+      FIREBASE_DEV_API_KEY: ${FIREBASE_DEV_API_KEY:-}
+      FIREBASE_DEV_AUTH_DOMAIN: ${FIREBASE_DEV_AUTH_DOMAIN:-foodstrava-e4ef9.firebaseapp.com}
+      FIREBASE_DEV_APP_ID: ${FIREBASE_DEV_APP_ID:-}
+      ADMIN_DEV_EMAILS: ${ADMIN_DEV_EMAILS:-nielskoeman@gmail.com,davidmarkusse@hotmail.com}
+      FIREBASE_PROD_PROJECT_ID: ${FIREBASE_PROD_PROJECT_ID:-munchii-prod-352ac}
+      FIREBASE_PROD_API_KEY: ${FIREBASE_PROD_API_KEY:-}
+      FIREBASE_PROD_AUTH_DOMAIN: ${FIREBASE_PROD_AUTH_DOMAIN:-munchii-prod-352ac.firebaseapp.com}
+      FIREBASE_PROD_APP_ID: ${FIREBASE_PROD_APP_ID:-}
+      ADMIN_PROD_EMAILS: ${ADMIN_PROD_EMAILS:-nielskoeman@gmail.com,davidmarkusse@hotmail.com}
+      ADMIN_ORIGINS: ${ADMIN_ORIGINS:-http://localhost:8080,https://munchii.app}
+    volumes:
+      - ${ADMIN_SECRETS_DIR:-./.secrets}:/run/admin-secrets:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
