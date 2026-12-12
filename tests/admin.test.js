@@ -7,7 +7,7 @@ import {loadEnvironments} from '../server/firebase.js';
 
 const emails=new Set(['nielskoeman@gmail.com','davidmarkusse@hotmail.com']);
 const claims={uid:'admin',email:'nielskoeman@gmail.com',email_verified:true};
-const current={uid:'admin',email:claims.email,emailVerified:true,disabled:false};
+const current={uid:'admin',email:claims.email,emailVerified:true,disabled:false,metadata:{creationTime:'2026-01-01'}};
 const authFor=(tokenClaims=claims,user=current)=>({verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);return tokenClaims;},getUser:async()=>user});
 test('only the two verified admin emails are accepted',async()=>{
   for(const email of emails) assert.equal((await authorize(authFor({...claims,email},{...current,email}),emails,'valid')).uid,'admin');
@@ -58,10 +58,10 @@ function fixture() {
   ]);
   const stamp=Timestamp.fromMillis(1000);
   const snapshot=path=>({exists:records.has(path),id:path.split('/').at(-1),data:()=>records.get(path),updateTime:stamp});
-  const db={doc:path=>({path}),getAll:async(...refs)=>refs.map(r=>snapshot(r.path)),runTransaction:async fn=>fn({get:async ref=>snapshot(ref.path),update:(ref,patch)=>writes.push({path:ref.path,patch})})};
-  const user={uid:'u1',email:'cook@example.com',metadata:{creationTime:'2026-01-01'},passwordHash:'NEVER_RETURN',customClaims:{secret:'NEVER_RETURN'},disabled:false};
-  const auth={...authFor(),verifyIdToken:async(token,revoked)=>{assert(revoked);if(token==='prod-token')throw Error('wrong project');return claims;},listUsers:async()=>({users:[user]})};
-  return {writes,records,version:`${stamp.toDate().toISOString()}:${stamp.nanoseconds}`,environments:{dev:{web:{projectId:'dev-id'},enabled:true,allowed:emails,auth,db},prod:{web:{projectId:'prod-id'},enabled:false,allowed:emails}}};
+  const db={doc:path=>({path,get:async()=>snapshot(path)}),getAll:async(...refs)=>refs.map(r=>snapshot(r.path)),runTransaction:async fn=>fn({get:async ref=>snapshot(ref.path),update:(ref,patch)=>writes.push({path:ref.path,patch}),set:(ref,patch)=>{writes.push({path:ref.path,patch});records.set(ref.path,patch);}})};
+  const user={uid:'u1',email:'cook@example.com',emailVerified:true,metadata:{creationTime:'2026-01-01'},passwordHash:'NEVER_RETURN',customClaims:{secret:'NEVER_RETURN'},disabled:false};
+  const auth={...authFor(),getUser:async id=>id==='u1'?user:current,verifyIdToken:async(token,revoked)=>{assert(revoked);if(token==='prod-token')throw Error('wrong project');if(token==='delegated-token')return {uid:user.uid,email:user.email,email_verified:user.emailVerified};return claims;},listUsers:async()=>({users:[user]})};
+  return {user,writes,records,version:`${stamp.toDate().toISOString()}:${stamp.nanoseconds}`,environments:{dev:{web:{projectId:'dev-id'},enabled:true,allowed:emails,auth,db},prod:{web:{projectId:'prod-id'},enabled:false,allowed:emails}}};
 }
 async function serve(t,fixture) {
   const server=createApp(fixture.environments,new Set(['http://localhost:8080'])).listen(0,'127.0.0.1');
@@ -100,4 +100,72 @@ test('HTTP report updates are version checked and reject reopening',async t=>{
   assert(f.writes[0].patch.closedAt instanceof Timestamp);
   f.records.set('reports/r1',{status:'resolved',createdAt,closedAt:now});
   assert.equal((await patch()).status,409);assert.equal(f.writes.length,1);
+});
+
+test('admin column reflects the selected environment allowlist or private grant, not profile fields',async t=>{
+  const f=fixture(), request=await serve(t,f);
+  f.records.get('users/u1').isAdmin=true;
+  const list=async()=> (await (await request('/dev/users',{headers})).json()).items[0];
+  assert.equal((await list()).isAdmin,false);
+  f.records.set('adminAccess/u1',{enabled:true,email:f.user.email,userCreatedAt:f.user.metadata.creationTime});
+  assert.equal((await list()).adminSource,'delegated');
+  f.records.clear();f.user.email='NielsKoeman@gmail.com';
+  assert.equal((await list()).isAdmin,true);assert.equal((await list()).adminSource,'configured');
+});
+test('grant and revoke are server-authorized and take effect on the next request',async t=>{
+  const f=fixture(), request=await serve(t,f);
+  const delegated={Authorization:'Bearer delegated-token'};
+  const mutation=(enabled,accessVersion=null,h=headers)=>request('/dev/users/u1/admin',{method:'PATCH',headers:h,body:JSON.stringify({enabled,accessVersion,confirmProject:'dev-id'})});
+  assert.equal((await request('/dev/session',{headers:delegated})).status,403);
+  assert.equal((await mutation(true,null,{...headers,Authorization:'Bearer delegated-token'})).status,403);
+  assert.equal((await mutation(true,null,{...headers,Origin:'https://evil.example'})).status,403);
+  assert.equal((await mutation(true)).status,200);
+  assert.equal((await request('/dev/session',{headers:delegated})).status,200);
+  assert.equal(f.records.get('adminAccess/u1').updatedBy,'admin');
+  assert.equal((await mutation(false,null)).status,409);
+  assert.equal((await mutation(false,f.version)).status,200);
+  assert.equal((await request('/dev/session',{headers:delegated})).status,403);
+});
+test('grant cannot cross projects or override protections',async t=>{
+  const f=fixture(), request=await serve(t,f);
+  const mutate=(id='u1',body={enabled:true,accessVersion:null,confirmProject:'dev-id'})=>request(`/dev/users/${id}/admin`,{method:'PATCH',headers,body:JSON.stringify(body)});
+  assert.equal((await mutate('admin')).status,400);
+  assert.equal((await mutate('u1',{enabled:true,accessVersion:null,confirmProject:'prod-id'})).status,400);
+  assert.equal((await mutate('u1',{enabled:'true',accessVersion:null,confirmProject:'dev-id'})).status,400);
+  f.user.email='davidmarkusse@hotmail.com';assert.equal((await mutate()).status,409);
+  f.user.email='cook@example.com';f.user.emailVerified=false;assert.equal((await mutate()).status,400);
+  f.user.emailVerified=true;f.user.disabled=true;assert.equal((await mutate()).status,400);
+  f.user.disabled=false;f.records.set('accountDeletionJobs/u1',{});assert.equal((await mutate()).status,409);
+  assert.equal(f.writes.length,0);
+});
+test('delegated permissions are project-local and bound to the current verified identity',async t=>{
+  const dev=fixture(), prod=fixture();
+  dev.environments.prod={...prod.environments.dev,web:{projectId:'prod-id'}};
+  dev.records.set('adminAccess/u1',{enabled:true,email:dev.user.email,userCreatedAt:dev.user.metadata.creationTime});
+  const request=await serve(t,dev), h={Authorization:'Bearer delegated-token'};
+  assert.equal((await request('/dev/session',{headers:h})).status,200);
+  assert.equal((await request('/prod/session',{headers:h})).status,403);
+  dev.user.email='changed@example.com';assert.equal((await request('/dev/session',{headers:h})).status,403);
+  dev.user.email='cook@example.com';dev.user.metadata.creationTime='2026-02-01';assert.equal((await request('/dev/session',{headers:h})).status,403);
+  dev.user.metadata.creationTime='2026-01-01';dev.user.emailVerified=false;assert.equal((await request('/dev/session',{headers:h})).status,403);
+});
+test('a delegated admin can grant others but cannot change their own access',async t=>{
+  const f=fixture(), request=await serve(t,f);
+  f.records.set('adminAccess/u1',{enabled:true,email:f.user.email,userCreatedAt:f.user.metadata.creationTime});
+  const auth=f.environments.dev.auth, get=auth.getUser;
+  auth.getUser=async id=>id==='u2'?{uid:'u2',email:'second@example.com',emailVerified:true,metadata:{creationTime:'2026-01-01'}}:get(id);
+  const h={...headers,Authorization:'Bearer delegated-token'};
+  const mutate=id=>request(`/dev/users/${id}/admin`,{method:'PATCH',headers:h,body:JSON.stringify({enabled:true,accessVersion:null,confirmProject:'dev-id'})});
+  assert.equal((await mutate('u1')).status,400);
+  assert.equal((await mutate('u2')).status,200);
+  assert.equal(f.records.get('adminAccess/u2').updatedBy,'u1');
+});
+test('concurrent revocation prevents a delegated admin from granting access',async t=>{
+  const f=fixture(), request=await serve(t,f);
+  f.records.set('adminAccess/u1',{enabled:true,email:f.user.email,userCreatedAt:f.user.metadata.creationTime});
+  const {auth,db}=f.environments.dev, get=auth.getUser, transaction=db.runTransaction;
+  auth.getUser=async id=>id==='u2'?{uid:'u2',email:'second@example.com',emailVerified:true,metadata:{creationTime:'2026-01-01'}}:get(id);
+  db.runTransaction=async fn=>{f.records.delete('adminAccess/u1');return transaction(fn);};
+  const response=await request('/dev/users/u2/admin',{method:'PATCH',headers:{...headers,Authorization:'Bearer delegated-token'},body:JSON.stringify({enabled:true,accessVersion:null,confirmProject:'dev-id'})});
+  assert.equal(response.status,403);assert.equal(f.writes.length,0);
 });

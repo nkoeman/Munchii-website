@@ -15,8 +15,9 @@ try {
   assert(!requests.some(u=>u.includes('/admin/')||u.includes('googleapis')));
   assert.equal(await publicPage.locator('a[href="/admin"]').count(),0);
   await publicPage.goto(base+'/admin');
-  await publicPage.getByText('Environment unavailable. Firebase configuration is required.').waitFor();
-  assert(await publicPage.locator('#email-login').isDisabled());
+  const liveConfig=await(await publicPage.request.get(base+'/admin/api/config')).json();
+  await publicPage.locator('#configuration').getByText(liveConfig.dev.enabled?liveConfig.dev.projectId:'Environment unavailable. Firebase configuration is required.').waitFor();
+  assert.equal(await publicPage.locator('#email-login').isDisabled(),!liveConfig.dev.enabled);
   await publicPage.screenshot({path:'test-results/admin-unconfigured.png'});
   for(const path of ['/server/index.js','/.env','/package.json','/.secrets/dev.json']) assert.notEqual((await publicPage.request.get(base+path)).status(),200);
   await publicPage.close();
@@ -27,6 +28,8 @@ try {
   let conflict=false;
   const users=[{id:'user-1',displayName:'Nora de Vries',email:'nora@example.com',username:'noracooks',createdAt:'2026-12-01T12:00:00Z',lastSignIn:'2026-12-10T12:00:00Z',accountType:'regular',isVerified:false,isActive:true,specialties:[],cookFollowerCount:12,hasProfile:true,version:'v1'},
     {id:'user-2',displayName:'<img src=x onerror=alert(1)>',email:'cook@example.com',username:'weeknight',createdAt:'2026-11-01T12:00:00Z',accountType:'munchiiCook',isVerified:true,isActive:true,specialties:['Pasta'],cookFollowerCount:100,hasProfile:true,version:'v1'}];
+  Object.assign(users[0],{emailVerified:true,isAdmin:false,adminSource:null,accessVersion:null});
+  Object.assign(users[1],{emailVerified:true,isAdmin:true,adminSource:'configured',accessVersion:null});
   let reports=[{id:'r1',contentType:'recipe',contentId:'recipe-123',reportedUserId:'user-2',reportingUserId:'user-1',reason:'inappropriateContent',status:'open',createdAt:'2026-12-10T12:00:00Z',closedAt:null,version:'v1',followUp:null}];
   const fulfill=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   await page.route('https://identitytoolkit.googleapis.com/**',async route=>{
@@ -44,6 +47,7 @@ try {
       const body=route.request().postDataJSON();
       if(conflict)return fulfill(route,{error:'This record changed. Reload before saving.'},409);
       writes.push({path,body});
+      if(path.endsWith('/admin'))Object.assign(users[0],{isAdmin:body.enabled,adminSource:body.enabled?'delegated':null,accessVersion:'a1'});
       if(path.includes('/reports/'))reports=reports.map(r=>({...r,status:body.status,closedAt:body.status==='open'?null:new Date().toISOString(),followUp:{note:body.note,assignee:body.assignee,updatedBy:'admin',updatedAt:new Date().toISOString()}}));
       return fulfill(route,{ok:true});
     }
@@ -59,6 +63,17 @@ try {
   await page.goto(base+'/admin');await page.locator('#configuration').getByText('test-dev').waitFor();
   await login();await noOverflow();
   assert.equal(await page.locator('#results img').count(),0);
+  assert.equal(await page.getByRole('columnheader',{name:'Admin access',exact:true}).count(),1);
+  await page.getByRole('button',{name:'Admin access for cook@example.com',exact:true}).click();
+  assert(await page.locator('#save-editor').isHidden());assert(await page.locator('#admin-enabled').isDisabled());await page.locator('#cancel-editor').click();
+  await page.getByRole('button',{name:'Admin access for nora@example.com',exact:true}).click();
+  await page.locator('#admin-enabled').selectOption('true');await page.locator('#confirm-write').check();await page.locator('#save-editor').click();
+  await page.getByText('Changes saved.',{exact:true}).waitFor();assert.equal(writes.at(-1).body.enabled,true);assert(writes.at(-1).path.endsWith('/admin'));
+  await page.getByText('Granted',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Admin access for nora@example.com',exact:true}).click();
+  await page.locator('#admin-enabled').selectOption('false');await page.locator('#confirm-write').check();await page.locator('#save-editor').click();
+  await page.getByText('Changes saved.',{exact:true}).waitFor();assert.equal(writes.at(-1).body.enabled,false);
+  writes.length=0;
   await page.screenshot({path:'test-results/admin-users-desktop.png',fullPage:true});
   await page.getByRole('button',{name:'Nora de Vries'}).click();
   await page.locator('#account-type').selectOption('munchiiCook');await page.locator('#verified').check();await page.locator('#specialties').fill('Pasta, Italian');await page.locator('#confirm-write').check();await page.locator('#save-editor').click();
@@ -77,9 +92,10 @@ try {
   for(const width of [390,320]) {
     await page.setViewportSize({width,height:844});await noOverflow();await page.screenshot({path:`test-results/admin-users-${width}.png`,fullPage:true});
     await page.getByRole('button',{name:'Nora de Vries'}).click();await noOverflow();await page.screenshot({path:`test-results/admin-dialog-${width}.png`,fullPage:true});await page.locator('#cancel-editor').click();
+    await page.getByRole('button',{name:'Admin access for nora@example.com',exact:true}).click();await page.locator('#admin-enabled').selectOption('true');await noOverflow();await page.screenshot({path:`test-results/admin-access-${width}.png`,fullPage:true});await page.locator('#cancel-editor').click();
   }
   await page.locator('#search').fill('missing');await page.locator('#search-form').press('Enter');await page.getByText('No matching records.').waitFor();
   await page.locator('#logout').click();await page.getByText('Signed out.',{exact:true}).waitFor();assert(await page.locator('#workspace').isHidden());
   assert.deepEqual(errors,[]);
-  console.log('PASS: public site isolation; unavailable environment; login; safe text rendering; Cook edits; conflicts; report resolution/read-only closure; blocks; prod confirmation; environment reset; empty states; logout; desktop/390px/320px layouts. Firebase/API calls were mocked.');
+  console.log('PASS: public site isolation; configuration; login; safe text rendering; admin column/grant/revoke/protected accounts; Cook edits; conflicts; report resolution/read-only closure; blocks; prod confirmation; environment reset; empty states; logout; desktop/390px/320px layouts. Firebase/API mutations were mocked.');
 } finally {await browser.close();}

@@ -8,15 +8,25 @@ export function documentId(value) {
   requireValue(typeof value === 'string' && value.length > 0 && value.length <= 128 && !/[\/\x00-\x1f]/.test(value) && value !== '.' && value !== '..', 400, 'Invalid record ID.');
   return value;
 }
-export async function authorize(auth, allowed, token) {
+export function hasDelegatedAccess(user, grant) {
+  return grant?.enabled === true && typeof user.email === 'string'
+    && grant.email === user.email.toLowerCase()
+    && typeof user.metadata?.creationTime === 'string'
+    && grant.userCreatedAt === user.metadata.creationTime;
+}
+export async function authorize(auth, allowed, token, db) {
   requireValue(token, 401, 'Sign in to this environment.');
   let claims;
   try { claims = await auth.verifyIdToken(token, true); }
   catch { throw new HttpError(401, 'Your session expired or is not valid for this environment.'); }
-  requireValue(claims.email_verified === true && typeof claims.email === 'string' && allowed.has(claims.email.toLowerCase()), 403, 'This verified account is not an administrator in this environment.');
+  requireValue(claims.email_verified === true && typeof claims.email === 'string', 403, 'A verified email is required for administrator access.');
   const current = await auth.getUser(claims.uid);
   requireValue(!current.disabled && current.emailVerified === true && current.email?.toLowerCase() === claims.email.toLowerCase(),403,'Administrator access is no longer valid.');
-  return claims;
+  if (!allowed.has(claims.email.toLowerCase())) {
+    const grant = db ? await db.doc(`adminAccess/${documentId(claims.uid)}`).get() : null;
+    requireValue(hasDelegatedAccess(current, grant?.data()),403,'This account is not an administrator in this environment.');
+  }
+  return {...claims, identityCreatedAt: current.metadata?.creationTime};
 }
 export function cookPatch(body, current) {
   requireValue(['regular', 'munchiiCook'].includes(body.accountType), 400, 'Choose a valid account type.');

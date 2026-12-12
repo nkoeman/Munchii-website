@@ -8,7 +8,7 @@ const escape = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 const formatDate = v => v && !Number.isNaN(new Date(v).getTime()) ? new Date(v).toLocaleString() : 'Not recorded';
 const icons = () => createIcons({icons:{Users,Flag,ShieldBan,Search,RefreshCw,LogOut,ChevronLeft,ChevronRight,X}});
 let config, app, auth, actor, environment = 'dev', tab = 'users', generation = 0, request = 0;
-let items = [], cursors = [null], nextCursor = null, selected, saving = false, loggingIn = false;
+let items = [], cursors = [null], nextCursor = null, selected, editorMode, saving = false, loggingIn = false;
 function notice(message) { $('notice').textContent=message; $('notice').hidden=!message; }
 function busy(value) {
   $('refresh').disabled=value; $('next').disabled=value||!nextCursor; $('previous').disabled=value||cursors.length===1;
@@ -86,8 +86,8 @@ function render() {
   if(!items.length) {$('results').innerHTML='<div class="empty">No matching records.</div>';return;}
   let headings, rows;
   if(tab==='users') {
-    headings=['User','Account','Signed up','Last sign-in',''];
-    rows=items.map((u,i)=>`<tr><td><button class="text-button" data-open="${i}">${escape(u.displayName||u.email||u.id)}</button><small>${escape(u.email)}</small><small>${escape(u.username?`@${u.username}`:u.id)}</small></td><td><span class="badge ${u.accountType==='munchiiCook'?'':'neutral'}">${u.accountType==='munchiiCook'?'Munchii Cook':'Regular'}</span>${u.disabled?'<small>Sign-in disabled</small>':''}${!u.hasProfile?'<small>No app profile</small>':''}</td><td>${escape(formatDate(u.createdAt))}</td><td>${escape(formatDate(u.lastSignIn))}</td><td><button data-open="${i}">Manage</button></td></tr>`);
+    headings=['User','Account','Admin access','Signed up','Last sign-in',''];
+    rows=items.map((u,i)=>`<tr><td><button class="text-button" data-open="${i}">${escape(u.displayName||u.email||u.id)}</button><small>${escape(u.email)}</small><small>${escape(u.username?`@${u.username}`:u.id)}</small></td><td><span class="badge ${u.accountType==='munchiiCook'?'':'neutral'}">${u.accountType==='munchiiCook'?'Munchii Cook':'Regular'}</span>${u.disabled?'<small>Sign-in disabled</small>':''}${!u.hasProfile?'<small>No app profile</small>':''}</td><td>${u.isAdmin?`<span class="badge">Admin</span><small>${u.adminSource==='configured'?'Server-configured':'Granted'}</small>${!u.emailVerified?'<small>Email unverified</small>':''}`:'<span class="muted">Not admin</span>'}</td><td>${escape(formatDate(u.createdAt))}</td><td>${escape(formatDate(u.lastSignIn))}</td><td><div class="row-actions"><button data-open="${i}">Manage</button><button data-access="${i}" aria-label="Admin access for ${escape(u.email||u.id)}">Admin access</button></div></td></tr>`);
   } else if(tab==='reports') {
     headings=['Report','Reported user','Status','Created',''];
     rows=items.map((r,i)=>`<tr><td><button class="text-button" data-open="${i}">${escape(r.reason)}</button><small>${escape(r.contentType)} · ${escape(r.contentId)}</small></td><td>${escape(r.reportedUserId)}<small>Reporter: ${escape(r.reportingUserId)}</small></td><td><span class="badge ${r.status==='open'?'prod':'neutral'}">${escape(r.status)}</span><small>${r.followUp?.assignee?`Assigned: ${escape(r.followUp.assignee)}`:'Unassigned'}</small></td><td>${escape(formatDate(r.createdAt))}</td><td><button data-open="${i}">Review</button></td></tr>`);
@@ -97,13 +97,23 @@ function render() {
   }
   $('results').innerHTML=`<div class="table-wrap"><table><thead><tr>${headings.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   $('results').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openEditor(items[Number(b.dataset.open)]));
+  $('results').querySelectorAll('[data-access]').forEach(b=>b.onclick=()=>openEditor(items[Number(b.dataset.access)],'admin'));
 }
 function details(entries) {return `<dl class="details">${entries.map(([k,v])=>`<dt>${escape(k)}</dt><dd>${escape(v)}</dd>`).join('')}</dl>`;}
-function openEditor(item) {
-  selected=item;$('editor-error').hidden=true;
-  const readOnly=tab==='users'?!item.hasProfile:item.status!=='open';
-  $('editor-title').textContent=tab==='users'?'Manage user':'Review report';
-  if(tab==='users') {
+function openEditor(item, mode=tab) {
+  selected=item;editorMode=mode;$('editor-error').hidden=true;notice('');
+  const protectedAdmin=item.adminSource==='configured'||item.id===actor.uid;
+  const readOnly=mode==='admin'?(protectedAdmin||(!item.isAdmin&&(!item.emailVerified||item.disabled))):mode==='users'?!item.hasProfile:item.status!=='open';
+  $('editor-title').textContent=mode==='admin'?'Admin access':mode==='users'?'Manage user':'Review report';
+  $('save-editor').textContent='Save changes';
+  if(mode==='admin') {
+    $('editor-fields').innerHTML=details([['User',item.displayName||item.email],['UID',item.id],['Email',item.email],['Environment',config[environment].projectId],['Current access',item.isAdmin?'Admin':'Not admin'],['Email verified',item.emailVerified?'Yes':'No']])+`<label>Admin access<select id="admin-enabled" ${readOnly?'disabled':''}><option value="false">Not admin</option><option value="true">Admin</option></select></label>`;
+    $('admin-enabled').value=String(!!item.isAdmin);
+    if(protectedAdmin) $('editor-fields').insertAdjacentHTML('beforeend','<p class="muted">This administrator\'s access is protected.</p>');
+    else if(readOnly) $('editor-fields').insertAdjacentHTML('beforeend','<p class="muted">An enabled account with a verified email is required.</p>');
+    const update=()=>{$('save-editor').textContent=$('admin-enabled').value==='true'?'Grant admin access':'Revoke admin access';$('save-editor').disabled=$('admin-enabled').value===String(!!item.isAdmin);};
+    $('admin-enabled').onchange=update;
+  } else if(mode==='users') {
     $('editor-fields').innerHTML=details([['User',item.displayName||item.email],['UID',item.id],['Email',item.email],['Followers',item.cookFollowerCount],['Last admin',item.lastAdminChange?`${item.lastAdminChange.by} · ${formatDate(item.lastAdminChange.at)}`:'Not recorded']])+`<label>Account type<select id="account-type" ${readOnly?'disabled':''}><option value="regular">Regular user</option><option value="munchiiCook">Munchii Cook</option></select></label><label class="check"><input type="checkbox" id="verified" ${item.isVerified?'checked':''}>Verified Cook badge</label><label class="check"><input type="checkbox" id="active" ${item.isActive?'checked':''}>Active Cook</label><label>Specialties<input id="specialties" value="${escape(item.specialties.join(', '))}" placeholder="Italian, Pasta, Seasonal" maxlength="610"></label>`;
     $('account-type').value=item.accountType==='munchiiCook'?'munchiiCook':'regular';
     const sync=()=>{for(const id of ['verified','active','specialties'])$(id).disabled=readOnly||$('account-type').value!=='munchiiCook';};
@@ -113,17 +123,18 @@ function openEditor(item) {
     $('outcome').value=item.status;$('assignee').value=item.followUp?.assignee||'';
   }
   $('confirmation').innerHTML=readOnly?'':environment==='prod'?`<label>Confirm production project<input id="confirm-project" required autocomplete="off" placeholder="${escape(config.prod.projectId)}"></label>`:`<label class="check"><input id="confirm-write" type="checkbox" required>Confirm changes in development</label>`;
-  $('save-editor').hidden=readOnly;$('save-editor').disabled=false;$('editor').showModal();
+  $('save-editor').hidden=readOnly;$('save-editor').disabled=mode==='admin';$('editor').showModal();
 }
 async function save(event) {
   event.preventDefault();if(saving||!selected)return;
   const project=config[environment].projectId;
   if(environment==='prod'&&$('confirm-project').value!==project) {$('editor-error').textContent='Enter the exact production project ID.';$('editor-error').hidden=false;return;}
   const item=selected, epoch=generation;
-  const payload=tab==='users'?{accountType:$('account-type').value,isVerified:$('verified').checked,isActive:$('active').checked,specialties:$('specialties').value.split(',').map(s=>s.trim()).filter(Boolean)}:{status:$('outcome').value,assignee:$('assignee').value,note:$('note').value};
+  const payload=editorMode==='admin'?{enabled:$('admin-enabled').value==='true',accessVersion:item.accessVersion}:editorMode==='users'?{accountType:$('account-type').value,isVerified:$('verified').checked,isActive:$('active').checked,specialties:$('specialties').value.split(',').map(s=>s.trim()).filter(Boolean)}:{status:$('outcome').value,assignee:$('assignee').value,note:$('note').value};
   saving=true;$('save-editor').disabled=true;$('environment').disabled=true;$('logout').disabled=true;$('editor-error').hidden=true;
   try {
-    await api(tab==='users'?`users/${encodeURIComponent(item.id)}/cook`:`reports/${encodeURIComponent(item.id)}`,{method:'PATCH',body:JSON.stringify({...payload,version:item.version,confirmProject:project})});
+    const path=editorMode==='admin'?`users/${encodeURIComponent(item.id)}/admin`:editorMode==='users'?`users/${encodeURIComponent(item.id)}/cook`:`reports/${encodeURIComponent(item.id)}`;
+    await api(path,{method:'PATCH',body:JSON.stringify({...payload,version:item.version,confirmProject:project})});
     if(epoch!==generation)return;
     $('editor').close();await load();notice('Changes saved.');
   } catch(error) {if(epoch===generation){$('editor-error').textContent=error.message;$('editor-error').hidden=false;}}
