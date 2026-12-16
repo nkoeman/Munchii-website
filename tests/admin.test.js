@@ -72,7 +72,7 @@ async function serve(t,fixture) {
 const headers={Authorization:'Bearer dev-token','Content-Type':'application/json',Origin:'http://localhost:8080'};
 test('HTTP authentication, project isolation, missing configuration and safe projection',async t=>{
   const f=fixture(), request=await serve(t,f);
-  for(const route of ['users','reports','blocks']) assert.equal((await request('/dev/'+route)).status,401);
+  for(const route of ['users','reports','blocks','feedback']) assert.equal((await request('/dev/'+route)).status,401);
   assert.equal((await request('/dev/session',{headers:{Authorization:'Bearer prod-token'}})).status,401);
   assert.equal((await request('/prod/session',{headers})).status,503);
   assert.equal((await request('/other/session',{headers})).status,404);

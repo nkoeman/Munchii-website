@@ -1,4 +1,6 @@
 import express from 'express';
+import {recipeCooks,recipeOperation} from './recipes.js';
+import {listFeedback} from './feedback.js';
 import {FieldPath, Timestamp} from 'firebase-admin/firestore';
 import {HttpError, requireValue, documentId, authorize, cookPatch, reportPatch, hasDelegatedAccess} from './policy.js';
 
@@ -33,7 +35,7 @@ export function createApp(environments, origins) {
   app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}); next();});
   app.get('/health', (req,res)=>res.json({ok:true}));
   app.get('/config', (req,res)=>res.json(Object.fromEntries(Object.entries(environments).map(([key,e])=>[key,{enabled:e.enabled, projectId:e.web.projectId, ...(e.enabled ? {firebase:e.web} : {})}]))));
-  app.use(express.json({limit:'16kb'}));
+  app.use((req,res,next)=>express.json({limit:/^\/(dev|prod)\/recipes\/(publish|extract)$/.test(req.path)?'8mb':/^\/(dev|prod)\/recipes\/parse$/.test(req.path)?'256kb':'16kb'})(req,res,next));
   app.use('/:environment', async (req,res,next)=>{
     requireValue(['dev','prod'].includes(req.params.environment),404,'Unknown environment.');
     const e = environments[req.params.environment];
@@ -48,6 +50,12 @@ export function createApp(environments, origins) {
     next();
   });
   app.get('/:environment/session',(req,res)=>res.json({uid:req.actor.uid, projectId:req.environment.web.projectId}));
+  app.get('/:environment/feedback',listFeedback);
+  app.get('/:environment/recipes/cooks',recipeCooks);
+  app.post('/:environment/recipes/extract',recipeOperation('adminExtractRecipeText'));
+  app.post('/:environment/recipes/consent',recipeOperation('adminRecipeConsent'));
+  app.post('/:environment/recipes/parse',recipeOperation('adminParseRecipe'));
+  app.post('/:environment/recipes/publish',recipeOperation('adminPublishRecipe'));
   app.get('/:environment/users',async (req,res)=>{
     const {auth,db,allowed} = req.environment;
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';

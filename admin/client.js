@@ -1,12 +1,16 @@
 import {initializeApp, deleteApp} from 'firebase/app';
 import {getAuth, setPersistence, inMemoryPersistence, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut} from 'firebase/auth';
-import {createIcons, Users, Flag, ShieldBan, Search, RefreshCw, LogOut, ChevronLeft, ChevronRight, X} from 'lucide';
+import {createIcons, Users, Flag, MessageSquare, ShieldBan, Search, RefreshCw, LogOut, ChevronLeft, ChevronRight, X} from 'lucide';
 import {signInError} from './auth-errors.js';
+import {showRecipes,resetRecipes} from './recipes.js';
 
 const $ = id => document.getElementById(id);
 const escape = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const formatDate = v => v && !Number.isNaN(new Date(v).getTime()) ? new Date(v).toLocaleString() : 'Not recorded';
-const icons = () => createIcons({icons:{Users,Flag,ShieldBan,Search,RefreshCw,LogOut,ChevronLeft,ChevronRight,X}});
+const icons = () => createIcons({icons:{Users,Flag,MessageSquare,ShieldBan,Search,RefreshCw,LogOut,ChevronLeft,ChevronRight,X}});
+const feedbackJourney=v=>({recipe_created:'Recipe created',cook_mode_completed:'Cook Mode completed'}[v]||'Unknown');
+const feedbackReaction=v=>({negative:'Negative',neutral:'Neutral',positive:'Positive'}[v]||'Unknown');
+const feedbackInput=v=>({reactionOnly:'Reaction only',text:'Written feedback',voice:'Voice transcript'}[v]||'Unknown');
 let config, app, auth, actor, environment = 'dev', tab = 'users', generation = 0, request = 0;
 let items = [], cursors = [null], nextCursor = null, selected, editorMode, saving = false, loggingIn = false;
 function notice(message) { $('notice').textContent=message; $('notice').hidden=!message; }
@@ -23,11 +27,12 @@ async function api(path, options={}) {
   if(epoch!==generation) throw new Error('Environment changed.');
   if(!response.ok) {
     if(response.status===401||response.status===403) {await resetSession();notice(data.error || 'Please sign in again.');}
-    throw new Error(data.error || 'Request failed.');
+    throw Object.assign(new Error(data.error || 'Request failed.'),{status:response.status});
   }
   return data;
 }
 async function resetSession() {
+  resetRecipes();
   generation++; request++; actor=null; items=[]; selected=null;
   $('editor').close(); $('workspace').hidden=true; $('login').hidden=false; $('logout').hidden=true;
   $('results').replaceChildren(); $('password').value='';
@@ -61,29 +66,31 @@ async function login(google=false) {
 }
 function updateTabs() {
   document.querySelectorAll('[data-tab]').forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  $('search-form').hidden=tab==='reports';$('report-filter').hidden=tab!=='reports';
+  document.querySelector('.toolbar').hidden=tab==='recipes';document.querySelector('.pagination').hidden=tab==='recipes';
+  $('search-form').hidden=tab==='reports'||tab==='feedback';$('report-filter').hidden=tab!=='reports';$('feedback-help').hidden=tab!=='feedback';
   $('search').placeholder=tab==='blocks'?'Blocking user UID':'Email, UID or @username';
   $('search').setAttribute('aria-label',tab==='blocks'?'Blocking user UID':'Search email, UID or username');
 }
 async function load() {
   const epoch=generation, serial=++request, activeTab=tab;
+  if(tab==='recipes'){$('results').innerHTML='<div id="recipe-root"></div>';await showRecipes($('recipe-root'),{api,project:config[environment].projectId,notice});return;}
   busy(true);notice('');$('results').innerHTML='<div class="empty">Loading...</div>';
   const query=new URLSearchParams();
   if(cursors.at(-1))query.set('cursor',cursors.at(-1));
   if(tab==='reports')query.set('status',$('status').value);
-  else if($('search').value.trim())query.set(tab==='blocks'?'user':'search',$('search').value.trim());
+  else if(tab!=='feedback'&&$('search').value.trim())query.set(tab==='blocks'?'user':'search',$('search').value.trim());
   try {
     const data=await api(`${tab}?${query}`);
     if(epoch!==generation||serial!==request||tab!==activeTab)return;
     items=data.items;nextCursor=data.next; render();
     $('page-label').textContent=`Page ${cursors.length} · ${items.length} records`;
   } catch(error) {
-    if(epoch!==generation||serial!==request)return;
+    if(epoch!==generation||serial!==request||tab!==activeTab)return;
     items=[];nextCursor=null;notice(error.message);$('results').innerHTML='<div class="empty">Unable to load records.</div>';$('page-label').textContent='';
   } finally {if(epoch===generation&&serial===request)busy(false);}
 }
 function render() {
-  if(!items.length) {$('results').innerHTML='<div class="empty">No matching records.</div>';return;}
+  if(!items.length) {$('results').innerHTML=`<div class="empty">${tab==='feedback'?'No app feedback in this environment yet.':'No matching records.'}</div>`;return;}
   let headings, rows;
   if(tab==='users') {
     headings=['User','Account','Admin access','Signed up','Last sign-in',''];
@@ -91,6 +98,9 @@ function render() {
   } else if(tab==='reports') {
     headings=['Report','Reported user','Status','Created',''];
     rows=items.map((r,i)=>`<tr><td><button class="text-button" data-open="${i}">${escape(r.reason)}</button><small>${escape(r.contentType)} · ${escape(r.contentId)}</small></td><td>${escape(r.reportedUserId)}<small>Reporter: ${escape(r.reportingUserId)}</small></td><td><span class="badge ${r.status==='open'?'prod':'neutral'}">${escape(r.status)}</span><small>${r.followUp?.assignee?`Assigned: ${escape(r.followUp.assignee)}`:'Unassigned'}</small></td><td>${escape(formatDate(r.createdAt))}</td><td><button data-open="${i}">Review</button></td></tr>`);
+  } else if(tab==='feedback') {
+    headings=['Submitted','User','Reaction','App moment','Feedback',''];
+    rows=items.map((f,i)=>`<tr><td>${escape(formatDate(f.createdAt))}</td><td>${escape(f.displayName||f.userId||'User unavailable')}<small>${escape(f.username?'@'+f.username:f.userId)}</small></td><td><span class="badge ${f.reaction==='negative'?'prod':f.reaction==='positive'?'':'neutral'}">${escape(feedbackReaction(f.reaction))}</span></td><td>${escape(feedbackJourney(f.journeyPoint))}</td><td><span class="feedback-preview">${escape(f.feedbackText||'No written comment')}</span><small>${escape(feedbackInput(f.inputType))}</small></td><td><button data-open="${i}">View feedback</button></td></tr>`);
   } else {
     headings=['Blocking user','Blocked user','Created'];
     rows=items.map(b=>`<tr><td>${escape(b.userId)}</td><td>${escape(b.blockedUserId)}</td><td>${escape(formatDate(b.createdAt))}</td></tr>`);
@@ -102,6 +112,12 @@ function render() {
 function details(entries) {return `<dl class="details">${entries.map(([k,v])=>`<dt>${escape(k)}</dt><dd>${escape(v)}</dd>`).join('')}</dl>`;}
 function openEditor(item, mode=tab) {
   selected=item;editorMode=mode;$('editor-error').hidden=true;notice('');
+  $('cancel-editor').textContent=mode==='feedback'?'Close':'Cancel';
+  if(mode==='feedback'){
+    $('editor-title').textContent='App feedback';
+    $('editor-fields').innerHTML=details([['User',item.displayName||'Not available'],['UID',item.userId||'Not recorded'],['Username',item.username||'Not recorded'],['Submitted',formatDate(item.createdAt)],['Reaction',feedbackReaction(item.reaction)],['App moment',feedbackJourney(item.journeyPoint)],['Input',feedbackInput(item.inputType)],['Context ID',item.contextId||'Not recorded'],['App version',item.appVersion||'Not recorded'],['Build',item.buildNumber||'Not recorded'],['Language',item.language||'Not recorded'],['Platform',item.platform||'Not recorded'],['Feedback ID',item.id]])+`<section><h3>${item.inputType==='voice'?'Voice transcript':'Feedback'}</h3><p class="feedback-message">${escape(item.feedbackText||'This user submitted a reaction without a comment.')}</p></section>`;
+    $('confirmation').replaceChildren();$('save-editor').hidden=true;$('save-editor').disabled=true;$('editor').showModal();return;
+  }
   const protectedAdmin=item.adminSource==='configured'||item.id===actor.uid;
   const readOnly=mode==='admin'?(protectedAdmin||(!item.isAdmin&&(!item.emailVerified||item.disabled))):mode==='users'?!item.hasProfile:item.status!=='open';
   $('editor-title').textContent=mode==='admin'?'Admin access':mode==='users'?'Manage user':'Review report';
@@ -126,7 +142,7 @@ function openEditor(item, mode=tab) {
   $('save-editor').hidden=readOnly;$('save-editor').disabled=mode==='admin';$('editor').showModal();
 }
 async function save(event) {
-  event.preventDefault();if(saving||!selected)return;
+  event.preventDefault();if(saving||!selected||editorMode==='feedback')return;
   const project=config[environment].projectId;
   if(environment==='prod'&&$('confirm-project').value!==project) {$('editor-error').textContent='Enter the exact production project ID.';$('editor-error').hidden=false;return;}
   const item=selected, epoch=generation;
